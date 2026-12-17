@@ -519,7 +519,9 @@ function imprimir(h){ $('#printRoot').innerHTML=h; window.print(); }
 const NAV=[{v:'inicio',t:'Inicio',i:'🏠'},{v:'normativa',t:'Normativa',i:'📐'},{v:'avisos',t:'Avisos',i:'🧰'},{v:'almacen',t:'Almacén',i:'🚚'},{v:'solar',t:'Solar',i:'☀️'},{v:'facturas',t:'Facturas',i:'🧾'},{v:'ajustes',t:'Ajustes',i:'⚙️'}];
 const TITULOS={inicio:['Inicio','Resumen de actividad y prioridades'],normativa:['Normativa y boletines','CTE · RITE · Legionela · Calefacción · Memorias'],avisos:['Avisos y partes','Siniestros, comunidades y urgencias'],almacen:['Almacén móvil','Fontanería · Calefacción · Solar térmica'],solar:['Energía solar térmica','CTE DB-HE4 · Dimensionado · Variantes · Mantenimiento'],facturas:['Facturación','Veri*factu · IVA · cobro inmediato'],ajustes:['Ajustes','Empresa, datos y copias']};
 let V={view:'inicio',tab:null,id:null,cat:null};
-function go(view,opt={}){ V={view,tab:opt.tab??null,id:opt.id??null,cat:opt.cat??V.cat}; render(); window.scrollTo({top:0,behavior:'smooth'}); }
+function go(view,opt={}){ V={view,tab:opt.tab??null,id:opt.id??null,cat:opt.cat??V.cat}; render(); window.scrollTo({top:0,behavior:'smooth'});
+  if(view==='fiscal'&&window.FontaProFiscal) setTimeout(()=>FontaProFiscal.abrir(),60); }
+
 function renderNav(){
   $('#navDesk').innerHTML=NAV.map(n=>`<button class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-bold transition ${V.view===n.v?'bg-sky-600 text-white':'text-slate-300 hover:bg-slate-800'}" data-act="nav" data-view="${n.v}"><span class="text-base">${n.i}</span>${n.t}</button>`).join('');
   $('#navMob').innerHTML=NAV.map(n=>`<button class="flex-1 min-w-[74px] flex flex-col items-center gap-0.5 py-2 text-[10px] font-bold ${V.view===n.v?'text-sky-600':'text-slate-500'}" data-act="nav" data-view="${n.v}"><span class="text-lg leading-none">${n.i}</span>${n.t}</button>`).join('');
@@ -1209,7 +1211,13 @@ function vSolar(){
   const tabs=[['demanda','1 · Demanda y HE4'],['dim','2 · Dimensionado'],['fchart','3 · Método f-chart'],['var','4 · Variantes'],['puesta','5 · Puesta en marcha'],['ahorro','6 · Ahorro'],['doc','7 · Documentación']];
   let body=''; if(tab==='demanda')body=solDemanda(); if(tab==='dim')body=solDim(); if(tab==='fchart')body=solFchart(); if(tab==='var')body=solVar(); if(tab==='puesta')body=solPuesta(); if(tab==='ahorro')body=solAhorro(); if(tab==='doc')body=solDoc();
   return {html:`<div class="flex gap-2 overflow-x-auto pb-2 mb-3">${tabs.map(t=>`<button class="tabbtn ${tab===t[0]?'on':''}" data-tab="${t[0]}">${t[1]}</button>`).join('')}</div>
-   <div class="text-[11px] bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-2.5 mb-3">⚠️ Módulo orientativo basado en el <b>CTE DB-HE4</b>. Los valores de radiación, temperatura de red y dotaciones son <b>editables</b>: sustitúyelos por los de tu emplazamiento y verifica con el DB-HE vigente y el Pliego de Condiciones Técnicas del IDAE.</div>${body}`,
+   <div class="text-[11px] bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-2.5 mb-3">⚠️ Módulo orientativo basado en el <b>CTE DB-HE4</b>. Los valores de radiación, temperatura de red y dotaciones son <b>editables</b>: sustitúyelos por los de tu emplazamiento y verifica con el DB-HE vigente y el Pliego de Condiciones Técnicas del IDAE.</div><div class="card p-4 mb-3"><h2 class="font-extrabold mb-2">📚 Manuales oficiales · instalación solar térmica</h2>
+  <ul class="text-sm space-y-1">
+    <li>• <a class="text-sky-700 font-bold" target="_blank" rel="noopener" href="https://www.idae.es/sites/default/files/documentos/publicaciones_idae/guiasolartermica_idae-asit_v3.0_20210111_nipo.pdf">IDAE · Guía Técnica de la Energía Solar Térmica (PDF)</a></li>
+    <li>• <a class="text-sky-700 font-bold" target="_blank" rel="noopener" href="https://www.idae.es/publicaciones/instalaciones-de-energia-solar-termica-pliego-de-condiciones-tecnicas-de">IDAE · Pliego de condiciones técnicas (baja temperatura)</a></li>
+    <li>• <a class="text-sky-700 font-bold" target="_blank" rel="noopener" href="https://www.codigotecnico.org/">CTE DB-HE · Contribución solar mínima (sede oficial)</a></li>
+  </ul></div>
+${body}`,
   after(){ $$('[data-tab]').forEach(b=>b.onclick=()=>go('solar',{tab:b.dataset.tab}));
     if(tab==='demanda')bindSolDem(); if(tab==='dim')bindSolDim(); if(tab==='fchart')bindSolFchart(); if(tab==='var')bindSolVar(); if(tab==='puesta')bindSolPuesta(); if(tab==='ahorro')bindSolAhorro(); if(tab==='doc')bindSolDoc(); }};
 }
@@ -2037,7 +2045,7 @@ render();
   function pad(x) { x = String(x); return x.length < 2 ? '0' + x : x }
   function fEs(f) { f = String(f || ''); return /^\d{4}-\d{2}-\d{2}/.test(f) ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : f }
   function normFecha(s) { s = String(s || '').trim(); var m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/); if (m) { var y = +m[3]; if (y < 100) y += 2000; return y + '-' + pad(m[2]) + '-' + pad(m[1]) } return s.slice(0, 10) }
-  function txt(v) { return typeof v === 'string' ? v : (v && (v.nombre || v.razon || v.name)) || '' }
+  function txt(v) { return typeof v === 'string' ? v : (v && (v.nom || v.nombre || v.razon || v.name)) || '' }
   var TIPOS = [0, 4, 10, 21];
 
   var CLAVES_FACT = ['fontapro.facturas', 'fontapro.facturasVerififactu', 'fontapro.facturasV1', 'fp_facturas', 'facturas'];
@@ -2046,31 +2054,48 @@ render();
     for (var i = 0; i < CLAVES_FACT.length; i++) if (localStorage.getItem(CLAVES_FACT[i])) return CLAVES_FACT[i];
     return '';
   }
-  function brutas() {
-    var k = claveFacturas(); if (!k) return [];
-    try { var a = JSON.parse(localStorage.getItem(k)); return Array.isArray(a) ? a : (a && (a.items || a.facturas)) || [] } catch (e) { return [] }
+ function brutas() {
+  try { if (typeof S !== 'undefined' && S && Array.isArray(S.facturas)) return S.facturas; } catch (e) {}
+  var k = claveFacturas(); if (!k) return [];
+  try { var a = JSON.parse(localStorage.getItem(k)); return Array.isArray(a) ? a : (a && (a.items || a.facturas)) || [] } catch (e) { return [] }
+}
+ 
   }
+  function tipoEfectivo(f) {
+  if (f.ivaManual) return num(f.iva, 21);
+  var b = 0, mat = 0;
+  (f.lineas || []).forEach(function (x) {
+    var bb = num(x.base != null ? x.base : x.baseImponible) || num(x.cant) * num(x.precio) * (1 - num(x.dto) / 100);
+    b += bb; if (x.tipo === 'Material') mat += bb;
+  });
+  return (f.reformaVivienda && b && mat / b * 100 <= 40) ? 10 : 21;
+}
+
   function apuntesEmitidos() {
-    var out = [];
-    brutas().forEach(function (f) {
-      if (!f || f.anulada || f.estado === 'borrador') return;
-      var fecha = normFecha(f.fecha || f.fechaEmision || f.fechaEmitida || '');
-      var nif = f.clienteNIF || f.clienteNif || (f.cliente && f.cliente.nif) || '';
-      var nom = f.clienteNombre || txt(f.cliente), serie = f.serie || '', numero = f.numero || f.num || '';
-      if (Array.isArray(f.lineas) && f.lineas.length) {
-        f.lineas.forEach(function (l) {
-          var t = num(l.iva != null ? l.iva : l.tipoIVA, 21), b = num(l.base != null ? l.base : l.baseImponible);
-          out.push({ fecha: fecha, nif: nif, nombre: nom, serie: serie, numero: numero, tipo: t, base: b,
-            cuota: num(l.cuota != null ? l.cuota : b * t / 100), recargo: num(l.recargo), isp: !!l.isp, concepto: l.concepto || '' });
-        });
-      } else {
-        var t2 = num(f.tipoIVA != null ? f.tipoIVA : f.iva, 21), b2 = num(f.baseTotal != null ? f.baseTotal : f.baseImponible);
-        out.push({ fecha: fecha, nif: nif, nombre: nom, serie: serie, numero: numero, tipo: t2, base: b2,
-          cuota: num(f.cuotaIVA != null ? f.cuotaIVA : f.cuota), recargo: num(f.recargo), isp: !!f.isp, concepto: f.concepto || '' });
-      }
-    });
-    return out;
-  }
+  var out = [];
+  brutas().forEach(function (f) {
+    if (!f || f.anulada || f.estado === 'borrador') return;
+    var fecha = normFecha(f.fecha || f.fechaEmision || f.fechaEmitida || '');
+    var nif = f.clienteNIF || f.clienteNif || (f.cliente && (f.cliente.nif || f.cliente.NIF)) || '';
+    var nom = f.clienteNombre || txt(f.cliente), serie = f.serie || '', numero = f.numero || f.num || '';
+    var te = tipoEfectivo(f);
+    if (Array.isArray(f.lineas) && f.lineas.length) {
+      f.lineas.forEach(function (l) {
+        var t = num(l.iva != null ? l.iva : te, 21);
+        var b = num(l.base != null ? l.base : l.baseImponible) || num(l.cant) * num(l.precio) * (1 - num(l.dto) / 100);
+        out.push({ fecha: fecha, nif: nif, nombre: nom, serie: serie, numero: numero, tipo: t, base: b,
+          cuota: num(l.cuota != null ? l.cuota : b * t / 100), recargo: num(l.recargo), isp: !!l.isp, concepto: l.concepto || '' });
+      });
+    } else {
+      var t2 = f.tipoIVA != null ? num(f.tipoIVA, 21) : te;
+      var b2 = num(f.baseTotal != null ? f.baseTotal : f.baseImponible) || num(f.total) / (1 + t2 / 100);
+      out.push({ fecha: fecha, nif: nif, nombre: nom, serie: serie, numero: numero, tipo: t2, base: b2,
+        cuota: num(f.cuotaIVA != null ? f.cuotaIVA : f.cuota) || b2 * t2 / 100, recargo: num(f.recargo), isp: !!f.isp, concepto: f.concepto || '' });
+    }
+  });
+  return out;
+}
+
 
   /* ==================== SHA-256 PROPIO (sin secure context) ======== */
   var KT = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
@@ -2138,18 +2163,22 @@ render();
     return '';
   }
   function hallarAnterior(f) {
-    var keys = ['huellaAnterior', 'hashAnterior', 'anterior', 'prev', 'previa', 'huella_prev'];
+    var keys = ['huellaAnt''huellaAnterior', 'hashAnterior', 'anterior', 'prev', 'previa', 'huella_prev'];
     for (var i = 0; i < keys.length; i++) { var v = f[keys[i]]; if (typeof v === 'string' && RE_HEX.test(v.trim())) return v.trim() }
     return '';
   }
-  function plantillaHuella(f, anterior) {
-    var tpl = (g('cfg', {}).plantilla || 'nif|serie-numero|fecha|cuota|anterior');
-    var map = {
-      nif: (g('cfg', {}).nif || ''), serie: f.serie || '', numero: f.numero || '', 'serie-numero': (f.serie || '') + '-' + (f.numero || ''),
-      fecha: f.fecha || '', tipo: f.tipo == null ? '' : f.tipo, base: num(f.base).toFixed(2), cuota: num(f.cuota).toFixed(2), anterior: anterior || ''
-    };
-    return tpl.split('|').map(function (k) { var v = map[k.trim()]; return v == null ? '' : v }).join('');
-  }
+ function plantillaHuella(f, anterior) {
+  var cfg = g('cfg', {});
+  var DEF = 'IDEmisorFactura={nif}&NumSerieFactura={numero}&FechaExpedicionFactura={fecha}&TipoFactura=F1&CuotaTotal={total}&HuellaAnterior={anterior}';
+  var tpl = cfg.plantilla && cfg.plantilla.indexOf('{') >= 0 ? cfg.plantilla : DEF;
+  var b = 0;
+  (f.lineas || []).forEach(function (x) { b += num(x.base != null ? x.base : x.baseImponible) || num(x.cant) * num(x.precio) * (1 - num(x.dto) / 100); });
+  var t = tipoEfectivo(f), total = b * (1 + t / 100);
+  var map = { nif: cfg.nif || '', serie: f.serie || '', numero: f.numero || '', 'serie-numero': (f.serie || '') + (f.numero || ''),
+    fecha: f.fecha || '', tipo: t, base: b.toFixed(2), cuota: (total - b).toFixed(2), total: total.toFixed(2), anterior: anterior || '' };
+  return tpl.replace(/\{([a-z-]+)\}/gi, function (m, k) { return map[k] != null ? map[k] : '' });
+}
+
   function cadenaOrdenada(p) {
     var fs = brutas().filter(function (f) { return !f.anulada });
     if (p) fs = fs.filter(function (f) { return enP({ fecha: normFecha(f.fecha || f.fechaEmision || '') }, p) });
@@ -2689,12 +2718,56 @@ render();
   $bd.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.act === 'editCas') ACC.editCas() });
 
   var fab = document.createElement('button'); fab.className = 'fpfis-fab'; fab.textContent = 'Fiscal'; fab.title = 'Módulo Fiscal · IVA'; fab.onclick = abrir; document.body.appendChild(fab);
-  var nav = document.querySelector('nav, .nav, .tabs, #nav, .menu, .bottom-nav');
+ if (typeof NAV !== 'undefined' && !NAV.some(n=>n.v==='fiscal')) NAV.push({v:'fiscal',t:'Fiscal',i:'💶'});
+if (typeof TITULOS !== 'undefined') TITULOS.fiscal = ['Fiscal · IVA','Modelo 303 · compras · libros · 111/115 · 347/390 · Veri*factu'];
+if (typeof VIEWS !== 'undefined') VIEWS.fiscal = () => ({
+  html:`<div class="card p-6 text-center max-w-2xl mx-auto"><h2 class="font-extrabold mb-2">💶 Módulo Fiscal</h2>
+    <p class="text-sm text-slate-600 mb-4">Liquidación 303 por casillas, facturas recibidas, bienes de inversión, libros registro, retenciones, 347/390 y cadena Veri*factu.</p>
+    <button class="btn btn-p" id="fiscalAbrir">Abrir el módulo</button></div>`,
+  after(){ const b=$('#fiscalAbrir'); if(b) b.onclick=()=>window.FontaProFiscal && FontaProFiscal.abrir(); }});
+if (typeof render === 'function') render();
+
   if (nav) { var nb = document.createElement('button'); nb.textContent = 'Fiscal'; nb.style.cursor = 'pointer'; nb.onclick = function (e) { e.preventDefault(); abrir() }; nav.appendChild(nb) }
   window.addEventListener('hashchange', function () { if (location.hash === '#fiscal') abrir() });
   window.FontaProFiscal = { abrir: abrir, cerrar: cerrar, liquidar: liquidar, casillas: casillas, verificar: verificar, sha256: sha256, version: V };
   if (location.hash === '#fiscal') abrir();
 })();
 </script>
+<script id="fp-tema">
+(function(){
+var css=`
+html[data-tema="noche"] body{background:#0b1220!important;color:#dbe6f5!important}
+html[data-tema="noche"] .card{background:#141e30;border-color:#26364f}
+html[data-tema="noche"] header{background:rgba(15,23,42,.95)!important;border-color:#26364f!important}
+html[data-tema="noche"] #navMob{background:#0f172a!important;border-color:#26364f!important}
+html[data-tema="noche"] .inp{background:#0f1a2c!important;color:#e6edf7!important;border-color:#2c3f5e!important}
+html[data-tema="noche"] .btn-s{background:#141e30!important;color:#dbe6f5!important;border-color:#2c3f5e!important}
+html[data-tema="noche"] .tabbtn{background:#141e30!important;color:#9fb0c8!important;border-color:#26364f!important}
+html[data-tema="noche"] .tabbtn.on{background:#38bdf8!important;color:#04263a!important;border-color:#38bdf8!important}
+html[data-tema="noche"] table.t th{color:#7dd3fc!important;border-color:#26364f!important}
+html[data-tema="noche"] table.t td{border-color:#1c2a41!important}
+html[data-tema="noche"] .bg-slate-50{background:#16233a!important}
+html[data-tema="noche"] .bg-slate-100{background:#1c2a41!important}
+html[data-tema="noche"] div.bg-white{background:#141e30!important;color:#e6edf7!important}
+html[data-tema="noche"] .text-slate-400,html[data-tema="noche"] .text-slate-500,html[data-tema="noche"] .text-slate-600{color:#93a5be!important}
+html[data-tema="noche"] .text-slate-700,html[data-tema="noche"] .text-slate-800,html[data-tema="noche"] .text-slate-900{color:#e6edf7!important}
+html[data-tema="noche"] a{color:#7dd3fc!important}
+html[data-tema="noche"] .fpfis-md,html[data-tema="noche"] .fpfis-bd{background:#141e30!important;color:#e6edf7!important}
+html[data-tema="noche"] .fpfis-tabs{background:#0f172a!important}
+html[data-tema="noche"] .fpfis-tabs button{background:#141e30!important;color:#9fb0c8!important;border-color:#26364f!important}
+html[data-tema="noche"] .fpfis-grid input,html[data-tema="noche"] .fpfis-grid select,html[data-tema="noche"] .fpfis-cin,html[data-tema="noche"] .fpfis-chk{background:#0f1a2c!important;color:#e6edf7!important;border-color:#2c3f5e!important}
+html[data-tema="noche"] .fpfis-t th,html[data-tema="noche"] .fpfis-t td{border-color:#26364f!important}
+`;
+document.head.insertAdjacentHTML('beforeend','<style>'+css+'</style>');
+var K='fontapro-tema';
+function get(){try{return localStorage.getItem(K)||(matchMedia('(prefers-color-scheme:dark)').matches?'noche':'dia')}catch(e){return 'dia'}}
+function apply(t){document.documentElement.setAttribute('data-tema',t);var b=document.getElementById('temaBtn');if(b)b.textContent=t==='noche'?'☀️':'🌙';var m=document.querySelector('meta[name=theme-color]');if(m)m.setAttribute('content',t==='noche'?'#0b1220':'#0369a1')}
+function toggle(){var t=document.documentElement.getAttribute('data-tema')==='noche'?'dia':'noche';try{localStorage.setItem(K,t)}catch(e){}apply(t)}
+apply(get());
+var h=document.querySelector('header .ml-auto');
+if(h){var b=document.createElement('button');b.id='temaBtn';b.className='btn btn-s btn-xs';b.title='Modo día/noche';b.onclick=toggle;b.textContent=get()==='noche'?'☀️':'🌙';h.insertBefore(b,h.firstChild)}
+})();
+</script>
+
 </body>
 </html>
