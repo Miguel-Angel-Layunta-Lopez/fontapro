@@ -2716,21 +2716,55 @@ render();
   });
   $bd.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.act === 'editCas') ACC.editCas() });
 
-  var fab = document.createElement('button'); fab.className = 'fpfis-fab'; fab.textContent = 'Fiscal'; fab.title = 'Módulo Fiscal · IVA'; fab.onclick = abrir; document.body.appendChild(fab);
- if (typeof NAV !== 'undefined' && !NAV.some(n=>n.v==='fiscal')) NAV.push({v:'fiscal',t:'Fiscal',i:'💶'});
-if (typeof TITULOS !== 'undefined') TITULOS.fiscal = ['Fiscal · IVA','Modelo 303 · compras · libros · 111/115 · 347/390 · Veri*factu'];
-if (typeof VIEWS !== 'undefined') VIEWS.fiscal = () => ({
-  html:`<div class="card p-6 text-center max-w-2xl mx-auto"><h2 class="font-extrabold mb-2">💶 Módulo Fiscal</h2>
-    <p class="text-sm text-slate-600 mb-4">Liquidación 303 por casillas, facturas recibidas, bienes de inversión, libros registro, retenciones, 347/390 y cadena Veri*factu.</p>
-    <button class="btn btn-p" id="fiscalAbrir">Abrir el módulo</button></div>`,
-  after(){ const b=$('#fiscalAbrir'); if(b) b.onclick=()=>window.FontaProFiscal && FontaProFiscal.abrir(); }});
-if (typeof render === 'function') render();
+    /* Botón flotante de acceso rápido */
+  var fab = document.createElement('button');
+  fab.className = 'fpfis-fab';
+  fab.textContent = 'Fiscal';
+  fab.title = 'Módulo Fiscal · IVA';
+  fab.onclick = abrir;
+  document.body.appendChild(fab);
 
-  if (nav) { var nb = document.createElement('button'); nb.textContent = 'Fiscal'; nb.style.cursor = 'pointer'; nb.onclick = function (e) { e.preventDefault(); abrir() }; nav.appendChild(nb) }
-  window.addEventListener('hashchange', function () { if (location.hash === '#fiscal') abrir() });
-  window.FontaProFiscal = { abrir: abrir, cerrar: cerrar, liquidar: liquidar, casillas: casillas, verificar: verificar, sha256: sha256, version: V };
+  window.addEventListener('hashchange', function () {
+    if (location.hash === '#fiscal') abrir();
+  });
+
+  window.FontaProFiscal = {
+    abrir: abrir,
+    cerrar: cerrar,
+    liquidar: liquidar,
+    casillas: casillas,
+    verificar: verificar,
+    sha256: sha256,
+    version: V
+  };
+
+  /* Pestaña propia en la barra lateral */
+  if (typeof NAV !== 'undefined' && !NAV.some(function (n) { return n.v === 'fiscal' })) {
+    NAV.push({ v: 'fiscal', t: 'Fiscal', i: '💶' });
+  }
+  if (typeof TITULOS !== 'undefined') {
+    TITULOS.fiscal = ['Fiscal · IVA', 'Modelo 303 · compras · libros · 111/115 · 347/390 · Veri*factu'];
+  }
+  if (typeof VIEWS !== 'undefined') {
+    VIEWS.fiscal = function () {
+      return {
+        html: '<div class="card p-6 text-center max-w-2xl mx-auto">'
+          + '<h2 class="font-extrabold mb-2">💶 Módulo Fiscal</h2>'
+          + '<p class="text-sm text-slate-600 mb-4">Liquidación 303 por casillas, facturas recibidas, bienes de inversión, libros registro, retenciones, 347/390 y cadena Veri*factu.</p>'
+          + '<button class="btn btn-p" id="fiscalAbrir">Abrir el módulo</button>'
+          + '</div>',
+        after: function () {
+          var b = document.getElementById('fiscalAbrir');
+          if (b) b.onclick = function () { if (window.FontaProFiscal) FontaProFiscal.abrir(); };
+        }
+      };
+    };
+  }
+  if (typeof render === 'function') render();
+
   if (location.hash === '#fiscal') abrir();
 })();
+
 </script>
 <script id="fp-tema">
 (function(){
