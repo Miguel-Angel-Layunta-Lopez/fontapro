@@ -2162,7 +2162,7 @@ render();
     return '';
   }
   function hallarAnterior(f) {
-    var keys = ['huellaAnt''huellaAnterior', 'hashAnterior', 'anterior', 'prev', 'previa', 'huella_prev'];
+    var keys = ['huellaAnt', 'huellaAnterior', 'hashAnterior', 'anterior', 'prev', 'previa', 'huella_prev'];
     for (var i = 0; i < keys.length; i++) { var v = f[keys[i]]; if (typeof v === 'string' && RE_HEX.test(v.trim())) return v.trim() }
     return '';
   }
