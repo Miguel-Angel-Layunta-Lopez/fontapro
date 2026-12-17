@@ -2060,7 +2060,6 @@ render();
   try { var a = JSON.parse(localStorage.getItem(k)); return Array.isArray(a) ? a : (a && (a.items || a.facturas)) || [] } catch (e) { return [] }
 }
  
-  }
   function tipoEfectivo(f) {
   if (f.ivaManual) return num(f.iva, 21);
   var b = 0, mat = 0;
