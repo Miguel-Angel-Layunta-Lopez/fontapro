@@ -2703,7 +2703,8 @@ render();
   function cerrar() { var o = document.getElementById('fpfis-ov'); if (o) o.style.display = 'none' }
 
   var ov = document.createElement('div');
-  ov.id = 'fpfis-ov'; ov.style.display = 'none';
+  ov.id = 'fpfis-ov'; ov.className = 'fpfis-ov'; ov.style.display = 'none';
+; ov.style.display = 'none';
   ov.innerHTML = '<div class="fpfis-md"><div class="fpfis-hd"><b>💶 Fiscal · IVA v' + V + '</b><button id="fpfis-x">Cerrar ✕</button></div><div id="fpfis-bd"></div></div>';
   document.body.appendChild(ov);
   $bd = document.getElementById('fpfis-bd');
