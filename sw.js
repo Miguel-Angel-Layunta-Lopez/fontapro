@@ -1,4 +1,4 @@
-const VERSION = 'fontapro-v2.5.0';   // ← sube el número
+const VERSION = 'fontapro-v2.6.0';   // ← sube el número
 const CACHE   = VERSION;
 
 const CORE = [
