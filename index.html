@@ -2014,5 +2014,687 @@ render();
     window.addEventListener('hashchange', abrir);
   })();
 </script>
+<!-- =====================================================================
+     FontaPro · MÓDULO FISCAL v2.0  (IVA 303 por casillas · Veri*factu)
+     Pega este bloque sustituyendo al anterior, antes de </body>
+     Sin dependencias · sin red · SHA-256 propio (funciona en file://)
+     ===================================================================== -->
+<script id="fontapro-fiscal">
+(function () {
+  'use strict';
+  var V = '2.0';
+
+  /* ============================ DATOS ============================== */
+  var NS = 'fpfis:';
+  function g(k, d) { try { var v = JSON.parse(localStorage.getItem(NS + k)); return v == null ? d : v } catch (e) { return d } }
+  function s(k, v) { try { localStorage.setItem(NS + k, JSON.stringify(v)) } catch (e) { aviso('Almacenamiento lleno: exporta y limpia') } }
+  function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2) }
+  function num(x, d) {
+    if (typeof x === 'string') { x = x.replace(/[^\d,.\-]/g, ''); if (x.indexOf(',') >= 0) x = x.replace(/\./g, '').replace(',', '.'); else if ((x.match(/\./g) || []).length > 1) x = x.replace(/\./g, '') }
+    x = Number(x); return isFinite(x) ? x : (d == null ? 0 : d);
+  }
+  function eur(n) { return num(n).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' }
+  function pad(x) { x = String(x); return x.length < 2 ? '0' + x : x }
+  function fEs(f) { f = String(f || ''); return /^\d{4}-\d{2}-\d{2}/.test(f) ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : f }
+  function normFecha(s) { s = String(s || '').trim(); var m = s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})/); if (m) { var y = +m[3]; if (y < 100) y += 2000; return y + '-' + pad(m[2]) + '-' + pad(m[1]) } return s.slice(0, 10) }
+  function txt(v) { return typeof v === 'string' ? v : (v && (v.nombre || v.razon || v.name)) || '' }
+  var TIPOS = [0, 4, 10, 21];
+
+  var CLAVES_FACT = ['fontapro.facturas', 'fontapro.facturasVerififactu', 'fontapro.facturasV1', 'fp_facturas', 'facturas'];
+  function claveFacturas() {
+    var cfg = g('cfg', {}); if (cfg.claveFacturas) return cfg.claveFacturas;
+    for (var i = 0; i < CLAVES_FACT.length; i++) if (localStorage.getItem(CLAVES_FACT[i])) return CLAVES_FACT[i];
+    return '';
+  }
+  function brutas() {
+    var k = claveFacturas(); if (!k) return [];
+    try { var a = JSON.parse(localStorage.getItem(k)); return Array.isArray(a) ? a : (a && (a.items || a.facturas)) || [] } catch (e) { return [] }
+  }
+  function apuntesEmitidos() {
+    var out = [];
+    brutas().forEach(function (f) {
+      if (!f || f.anulada || f.estado === 'borrador') return;
+      var fecha = normFecha(f.fecha || f.fechaEmision || f.fechaEmitida || '');
+      var nif = f.clienteNIF || f.clienteNif || (f.cliente && f.cliente.nif) || '';
+      var nom = f.clienteNombre || txt(f.cliente), serie = f.serie || '', numero = f.numero || f.num || '';
+      if (Array.isArray(f.lineas) && f.lineas.length) {
+        f.lineas.forEach(function (l) {
+          var t = num(l.iva != null ? l.iva : l.tipoIVA, 21), b = num(l.base != null ? l.base : l.baseImponible);
+          out.push({ fecha: fecha, nif: nif, nombre: nom, serie: serie, numero: numero, tipo: t, base: b,
+            cuota: num(l.cuota != null ? l.cuota : b * t / 100), recargo: num(l.recargo), isp: !!l.isp, concepto: l.concepto || '' });
+        });
+      } else {
+        var t2 = num(f.tipoIVA != null ? f.tipoIVA : f.iva, 21), b2 = num(f.baseTotal != null ? f.baseTotal : f.baseImponible);
+        out.push({ fecha: fecha, nif: nif, nombre: nom, serie: serie, numero: numero, tipo: t2, base: b2,
+          cuota: num(f.cuotaIVA != null ? f.cuotaIVA : f.cuota), recargo: num(f.recargo), isp: !!f.isp, concepto: f.concepto || '' });
+      }
+    });
+    return out;
+  }
+
+  /* ==================== SHA-256 PROPIO (sin secure context) ======== */
+  var KT = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc9,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  function rotr(x, n) { return ((x >>> n) | (x << (32 - n))) >>> 0 }
+  function utf8(str) {
+    var o = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 0x80) o.push(c);
+      else if (c < 0x800) o.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if ((c & 0xfc00) !== 0xd800 && i + 1 < str.length && (str.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+        var cp = 0x10000 + ((c & 0x3ff) << 10) + (str.charCodeAt(++i) & 0x3ff);
+        o.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+      } else o.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return o;
+  }
+  function sha256(str) {
+    var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var b = utf8(str), L = b.length, i, w = new Array(64);
+    b.push(0x80); while (b.length % 64 !== 56) b.push(0);
+    var bits = L * 8; b.push(0, 0, 0, 0, (bits >>> 24) & 255, (bits >>> 16) & 255, (bits >>> 8) & 255, bits & 255);
+    for (var off = 0; off < b.length; off += 64) {
+      for (i = 0; i < 16; i++) w[i] = (b[off + i * 4] << 24) | (b[off + i * 4 + 1] << 16) | (b[off + i * 4 + 2] << 8) | b[off + i * 4 + 3];
+      for (i = 16; i < 64; i++) {
+        var p = w[i - 15], q = w[i - 2];
+        var s0 = (rotr(p, 7) ^ rotr(p, 18) ^ (p >>> 3)) >>> 0;
+        var s1 = (rotr(q, 17) ^ rotr(q, 19) ^ (q >>> 10)) >>> 0;
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      var a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], gg = H[6], h = H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+        var ch = ((e & f) ^ (~e & gg)) >>> 0;
+        var t1 = (h + S1 + ch + KT[i] + w[i]) | 0;
+        var S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+        var mj = ((a & bb) ^ (a & c) ^ (bb & c)) >>> 0;
+        var t2 = (S0 + mj) | 0;
+        h = gg; gg = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0; H[1] = (H[1] + bb) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + gg) | 0; H[7] = (H[7] + h) | 0;
+    }
+    var out = '';
+    for (i = 0; i < 8; i++) { var x = (H[i] >>> 0).toString(16); while (x.length < 8) x = '0' + x; out += x }
+    return out;
+  }
+
+  /* ==================== VERIFICACIÓN DE CADENA ===================== */
+  var RE_HEX = /^[0-9a-f]{40,}$/i;
+  function hallarHuella(f) {
+    var keys = ['huella', 'hash', 'hashHuella', 'firma', 'sello', 'encadenado', 'verififactu', 'vf', 'qr', 'csv'];
+    for (var i = 0; i < keys.length; i++) {
+      var v = f[keys[i]];
+      if (typeof v === 'string' && RE_HEX.test(v.trim())) return v.trim();
+      if (v && typeof v === 'object') for (var j = 0; j < keys.length; j++) { var w = v[keys[j]]; if (typeof w === 'string' && RE_HEX.test(w.trim())) return w.trim() }
+    }
+    return '';
+  }
+  function hallarAnterior(f) {
+    var keys = ['huellaAnterior', 'hashAnterior', 'anterior', 'prev', 'previa', 'huella_prev'];
+    for (var i = 0; i < keys.length; i++) { var v = f[keys[i]]; if (typeof v === 'string' && RE_HEX.test(v.trim())) return v.trim() }
+    return '';
+  }
+  function plantillaHuella(f, anterior) {
+    var tpl = (g('cfg', {}).plantilla || 'nif|serie-numero|fecha|cuota|anterior');
+    var map = {
+      nif: (g('cfg', {}).nif || ''), serie: f.serie || '', numero: f.numero || '', 'serie-numero': (f.serie || '') + '-' + (f.numero || ''),
+      fecha: f.fecha || '', tipo: f.tipo == null ? '' : f.tipo, base: num(f.base).toFixed(2), cuota: num(f.cuota).toFixed(2), anterior: anterior || ''
+    };
+    return tpl.split('|').map(function (k) { var v = map[k.trim()]; return v == null ? '' : v }).join('');
+  }
+  function cadenaOrdenada(p) {
+    var fs = brutas().filter(function (f) { return !f.anulada });
+    if (p) fs = fs.filter(function (f) { return enP({ fecha: normFecha(f.fecha || f.fechaEmision || '') }, p) });
+    return fs.sort(function (a, b) { return String(normFecha(a.fecha || '')).localeCompare(String(normFecha(b.fecha || ''))) || String(a.numero || '').localeCompare(String(b.numero || '')) });
+  }
+  function verificar(p) {
+    var fs = cadenaOrdenada(p), prev = '', r = { total: fs.length, conHuella: 0, ok: 0, mal: [], sinHuella: 0, enlaces: 0, raiz: '', sellos: {} };
+    fs.forEach(function (f, i) {
+      var calc = sha256(plantillaHuella(f, prev));
+      var id = (f.serie || '') + '-' + (f.numero || i);
+      var st = hallarHuella(f), stPrev = hallarAnterior(f);
+      if (st) { r.conHuella++; if (st.toLowerCase() === calc.toLowerCase()) r.ok++; else r.mal.push([id, st.slice(0, 12) + '…', calc.slice(0, 12) + '…']) } else r.sinHuella++;
+      if (stPrev && i > 0 && stPrev.toLowerCase() !== prev.toLowerCase()) r.enlaces++;
+      r.sellos[id] = { huella: calc, anterior: prev, fecha: normFecha(f.fecha || ''), num: id };
+      prev = calc;
+    });
+    r.raiz = prev;
+    s('sellos', { periodo: p ? p.id : 'completo', raiz: prev, fecha: new Date().toISOString(), total: fs.length, items: r.sellos });
+    return r;
+  }
+
+  /* ========================= PERIODOS / MOTOR ====================== */
+  var MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function periodos(any, mensual) {
+    var L = [], i;
+    if (mensual) for (i = 0; i < 12; i++) L.push({ id: any + '-M' + (i + 1), label: any + ' · ' + MES[i], desde: new Date(any, i, 1), hasta: new Date(any, i + 1, 0) });
+    else for (i = 1; i <= 4; i++) L.push({ id: any + '-T' + i, label: any + ' · ' + i + 'º trimestre', desde: new Date(any, (i - 1) * 3, 1), hasta: new Date(any, i * 3, 0) });
+    return L;
+  }
+  function enP(a, p) { if (!a.fecha) return false; var d = new Date(a.fecha + 'T00:00:00'); return !isNaN(d) && d >= p.desde && d <= p.hasta }
+  function periodoActual() {
+    var cfg = g('cfg', {}), any = num(cfg.ejercicio) || new Date().getFullYear();
+    var L = periodos(any, cfg.periodicidad === 'mensual'), i;
+    for (i = 0; i < L.length; i++) if (L[i].id === cfg.periodoSel) return L[i];
+    var hoy = new Date();
+    for (i = 0; i < L.length; i++) if (hoy >= L[i].desde && hoy <= L[i].hasta) return L[i];
+    return L[Math.min(3, L.length - 1)];
+  }
+  function regularizar(p, P) {
+    var ajuste = 0, det = [], any = +String(p.id).slice(0, 4);
+    g('inmo', []).forEach(function (b) {
+      var N = b.tipo === 'inmueble' ? 5 : 4;
+      if (b.anio && (any - b.anio) >= N) return;
+      var anual = num(b.iva) / N;
+      var d = anual * (num(b.afectIni, 100) - num(b.afectAct, 100)) / 100;
+      if (Math.abs(d) > 0.005) { ajuste += d; det.push([b.nombre, N + ' años', anual, d]) }
+      var dif = Math.abs(P - num(b.pror, 100));
+      if (dif > 10 && P < num(b.pror, 100)) { var r = anual * dif / 100 * (num(b.afectAct, 100) / 100); ajuste += r; det.push([b.nombre + ' (prorrata)', N + ' años', anual, r]) }
+    });
+    return { ajuste: ajuste, det: det };
+  }
+  function liquidar(p) {
+    var cfg = g('cfg', {}), aj = cfg.ajustes || {}, T = {}, recargo = 0, ispBase = 0, exentas = num(cfg.exentas);
+    TIPOS.forEach(function (t) { T[t] = { base: 0, cuota: 0 } });
+    apuntesEmitidos().filter(function (a) { return enP(a, p) }).forEach(function (a) {
+      var t = TIPOS.indexOf(a.tipo) >= 0 ? a.tipo : 21;
+      T[t].base += a.base; T[t].cuota += a.cuota; recargo += a.base * a.recargo / 100; if (a.isp) ispBase += a.base;
+    });
+    var sopBruto = 0, sopAfecto = 0, ret = 0, nC = 0, bCorr = 0, cCorr = 0, bInv = 0, cInv = 0;
+    g('compras', []).filter(function (c) { return enP(c, p) }).forEach(function (c) {
+      var t = TIPOS.indexOf(num(c.tipo, 21)) >= 0 ? num(c.tipo, 21) : 21;
+      var sop = num(c.base) * t / 100, af = c.afectacion == null ? 100 : num(c.afectacion, 100);
+      sopBruto += sop; sopAfecto += sop * af / 100; ret += num(c.retencion); nC++;
+      if (c.bienInversion) { bInv += num(c.base); cInv += sop * af / 100 } else { bCorr += num(c.base); cCorr += sop * af / 100 }
+    });
+    var P;
+    if (cfg.prorrataEspecial) P = num(cfg.prorrataManual, 100);
+    else { var cd = TIPOS.reduce(function (a, t) { return a + T[t].base }, 0), tt = cd + exentas; P = tt > 0 ? Math.max(30, cd / tt * 100) : 100; P = Math.round(P * 100) / 100 }
+    var ded = sopAfecto * P / 100, reg = regularizar(p, P);
+    var dev = TIPOS.reduce(function (a, t) { return a + T[t].cuota }, 0);
+    var res = dev - ded - reg.ajuste + num(aj.ispCuota) + num(aj.intracomunitarias) + num(aj.importaciones) + num(aj.bi)
+            + recargo + num(aj.recargoEquivalencia) + num(aj.modificacionBases) - num(aj.compensarAnteriores)
+            - num(aj.deduccionAgraria) - num(aj.deduccion5) + num(aj.aduana);
+    return { p: p, T: T, dev: dev, sopBruto: sopBruto, sopAfecto: sopAfecto, ded: ded, P: P, especial: !!cfg.prorrataEspecial,
+      reg: reg, recargo: recargo, ispBase: ispBase, exentas: exentas, nC: nC, ret: ret, res: res,
+      tipo: res > 0 ? 'A INGRESAR' : 'A COMPENSAR', aj: aj, bCorr: bCorr, cCorr: cCorr, bInv: bInv, cInv: cInv };
+  }
+
+  /* ====================== CASILLAS MODELO 303 ====================== */
+  function casillas(p) {
+    var d = liquidar(p), aj = d.aj, ov = (g('cas', {})[p.id] || {});
+    var L = [
+      ['1', 'Base imponible operaciones corrientes · tipo 21 %', d.T[21].base],
+      ['2', 'Cuota repercutida tipo 21 %', d.T[21].cuota],
+      ['4', 'Base imponible tipo 10 %', d.T[10].base],
+      ['5', 'Cuota repercutida tipo 10 %', d.T[10].cuota],
+      ['7', 'Base imponible tipo 4 %', d.T[4].base],
+      ['8', 'Cuota repercutida tipo 4 %', d.T[4].cuota],
+      ['150', 'Base imponible tipo 0 %', d.T[0].base],
+      ['151', 'Cuota tipo 0 %', d.T[0].cuota],
+      ['10', 'Adquisiciones intracomunitarias de bienes y servicios · base', num(aj.intracomunitarias)],
+      ['11', 'Adquisiciones intracomunitarias · cuota', num(aj.intracomunitarias)],
+      ['12', 'Otras operaciones con ISP (como destinatario) · base', d.ispBase],
+      ['13', 'Otras operaciones con ISP · cuota a ingresar', num(aj.ispCuota)],
+      ['14', 'Modificación de bases y cuotas · disminución', num(aj.modificacionBases) < 0 ? -num(aj.modificacionBases) : 0],
+      ['15', 'Modificación de bases y cuotas · aumento', num(aj.modificacionBases) > 0 ? num(aj.modificacionBases) : 0],
+      ['16-24', 'Recargo de equivalencia repercutido', d.recargo + num(aj.recargoEquivalencia)],
+      ['28', 'Compras de bienes y servicios corrientes · base', d.bCorr],
+      ['29', 'Compras de bienes y servicios corrientes · cuota deducible', d.cCorr * d.P / 100],
+      ['30', 'Bienes de inversión · base', d.bInv],
+      ['31', 'Bienes de inversión · cuota deducible', d.cInv * d.P / 100],
+      ['32', 'Importaciones corrientes · base', num(aj.importaciones)],
+      ['33', 'Importaciones corrientes · cuota', num(aj.importaciones)],
+      ['34', 'Importaciones de bienes de inversión · base', num(aj.bi)],
+      ['35', 'Importaciones de bienes de inversión · cuota', num(aj.bi)],
+      ['40', 'Rectificación de deducciones · a ingresar', d.reg.ajuste > 0 ? d.reg.ajuste : 0],
+      ['41', 'Rectificación de deducciones · a deducir', d.reg.ajuste < 0 ? -d.reg.ajuste : 0],
+      ['59', 'Entregas intracomunitarias de bienes y servicios (exentas)', num(aj.entregaIntra)],
+      ['60', 'Operaciones asimiladas a las adquisiciones intracomunitarias', num(aj.asimiladas)],
+      ['71', 'RESULTADO DE LA LIQUIDACIÓN (positivo = a ingresar)', d.res],
+      ['77', 'IVA a la importación liquidado por la Aduana pendiente de ingreso', num(aj.aduana)],
+      ['110', 'Cuotas a compensar de periodos anteriores', num(aj.compensarAnteriores)],
+      ['120', 'Operaciones no sujetas por reglas de localización', num(aj.noSujetas)],
+      ['122', 'Entregas sujetas con inversión del sujeto pasivo (base)', d.ispBase],
+      ['123', 'Operaciones OSS no sujetas', num(aj.ossNo)],
+      ['124', 'Operaciones OSS sujetas', num(aj.ossSi)]
+    ];
+    return L.map(function (x) { return { c: x[0], t: x[1], v: ov[x[0]] != null ? num(ov[x[0]]) : +num(x[2]).toFixed(2), edit: ov[x[0]] != null } });
+  }
+
+  /* ============================ IMPRESIÓN ========================== */
+  var PCS = "body{font:12.5px/1.5 system-ui;color:#0f172a;margin:14mm}h1{font-size:18px;margin:0}h2{font-size:14px;margin:16px 0 5px;color:#0369a1}"
+    + ".meta{color:#475569;margin:2px 0}table{width:100%;border-collapse:collapse;margin:9px 0}th,td{border-bottom:1px solid #e2e8f0;padding:5px 7px;text-align:left}"
+    + "th{background:#f1f5f9;font-size:10.5px;text-transform:uppercase;letter-spacing:.04em}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}"
+    + "td.c{font-weight:700;background:#f8fafc;width:52px}tr.tot td{font-weight:700;border-top:2px solid #0369a1;background:#eff6ff}.av{font-size:10px;color:#64748b;border-top:1px solid #cbd5e1;padding-top:7px;margin-top:14px}"
+    + ".sello{font-family:ui-monospace,monospace;font-size:11px;background:#f1f5f9;padding:7px 9px;border-radius:6px;word-break:break-all}@page{margin:12mm}";
+  function imprimir(titulo, cuerpo) {
+    var w = window.open('', '_blank');
+    if (!w) { aviso('Permite las ventanas emergentes para generar el PDF'); return }
+    w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>' + titulo + '</title><style>' + PCS + '</style></head><body>'
+      + cuerpo + '<scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print()},300)}<\/scr' + 'ipt></body></html>');
+    w.document.close();
+  }
+  function dl(n, t, m) { var b = new Blob(['\uFEFF' + t], { type: (m || 'text/csv') + ';charset=utf-8' }), u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = n; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(u); a.remove() }, 500) }
+  function cab(titulo, sub) { var cfg = g('cfg', {}); return '<header><h1>FontaPro · ' + titulo + '</h1><p class="meta">' + sub + '</p><p class="meta">' + (cfg.titular || 'Titular') + ' — ' + (cfg.nif || 'NIF') + '</p></header>' }
+  function pie(extra) {
+    return '<p class="av">Hoja de trabajo generada localmente. Desde el ejercicio 2023 la AEAT suprimió la predeclaración en papel: el modelo 303 se presenta solo por vía electrónica (Cl@ve o certificado) y es la sede quien emite el justificante con CSV. '
+      + 'Los números de casilla corresponden al formulario vigente; si la Orden del ejercicio los reordena, corrígelos en la pestaña «Casillas 303» antes de imprimir. ' + (extra || '') + '</p>'
+  }
+
+  /* ============================== UI =============================== */
+  var CSS = ".fpfis-fab{position:fixed;right:14px;bottom:14px;z-index:9998;background:#0369a1;color:#fff;border:0;border-radius:999px;padding:12px 20px;font:600 15px system-ui;box-shadow:0 6px 20px rgba(3,105,161,.35);cursor:pointer}"
+    + ".fpfis-ov{position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:9999;display:flex;align-items:flex-start;justify-content:center;padding:8px;overflow:auto}"
+    + ".fpfis-md{background:#fff;width:min(1040px,100%);border-radius:14px;overflow:hidden;font:14px/1.45 system-ui;color:#0f172a;margin:12px 0}"
+    + ".fpfis-hd{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#0369a1;color:#fff}"
+    + ".fpfis-hd b{font-size:16px}.fpfis-hd button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}"
+    + ".fpfis-tabs{display:flex;gap:6px;flex-wrap:wrap;padding:10px 14px;background:#f1f5f9;border-bottom:1px solid #e2e8f0}"
+    + ".fpfis-tabs button{border:1px solid #cbd5e1;background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer;font:inherit}"
+    + ".fpfis-tabs button.on{background:#0369a1;color:#fff;border-color:#0369a1}"
+    + ".fpfis-bd{padding:16px;max-height:72vh;overflow:auto}.fpfis-bd h3{margin:0 0 10px;font-size:15px;color:#0369a1}"
+    + ".fpfis-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}"
+    + ".fpfis-grid label{display:block;font-size:11.5px;color:#475569;margin-bottom:3px}"
+    + ".fpfis-grid input,.fpfis-grid select{width:100%;box-sizing:border-box;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}"
+    + "table.fpfis-t{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}"
+    + "table.fpfis-t th,table.fpfis-t td{border-bottom:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:middle}"
+    + "table.fpfis-t th{background:#f8fafc;font-size:11px;text-transform:uppercase;color:#475569}"
+    + "table.fpfis-t td.n{text-align:right;font-variant-numeric:tabular-nums}"
+    + "table.fpfis-t td.c{font-weight:700;color:#0369a1;width:58px;text-align:center;background:#f8fafc}"
+    + ".fpfis-b{background:#0369a1;color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;font:600 14px system-ui}"
+    + ".fpfis-b.sec{background:#e2e8f0;color:#0f172a;font-weight:500}.fpfis-b.mini{padding:4px 9px;font-size:12px;font-weight:500}"
+    + ".fpfis-b.warn{background:#b45309}.fpfis-tot td{font-weight:700;background:#eff6ff;border-top:2px solid #0369a1}"
+    + ".fpfis-av{font-size:11.5px;color:#64748b;margin-top:14px;border-top:1px solid #cbd5e1;padding-top:8px}"
+    + ".fpfis-ok{color:#15803d;font-weight:600}.fpfis-ko{color:#b91c1c;font-weight:600}"
+    + ".fpfis-cin{width:78px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;text-align:right}"
+    + ".fpfis-chk{width:64px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;text-align:center}"
+    + ".fpfis-kpi{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.fpfis-kpi div{flex:1;min-width:120px;background:#f1f5f9;border-radius:10px;padding:10px 12px}"
+    + ".fpfis-kpi b{display:block;font-size:17px;color:#0369a1}.fpfis-kpi span{font-size:11px;color:#475569}"
+    + ".fpfis-mono{font-family:ui-monospace,monospace;font-size:11px;word-break:break-all;background:#f1f5f9;padding:8px;border-radius:6px}"
+    + ".fpfis-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;z-index:10000;font:14px system-ui}";
+  document.head.insertAdjacentHTML('beforeend', '<style>' + CSS + '</style>');
+
+  var st = { tab: 'liq', p: periodoActual() }, $bd;
+  function aviso(t) { var d = document.createElement('div'); d.className = 'fpfis-toast'; d.textContent = t; document.body.appendChild(d); setTimeout(function () { d.remove() }, 2800) }
+  function campo(id, l, t, v) { return '<div><label>' + l + '</label><input id="' + id + '" type="' + (t || 'text') + '" value="' + (v == null ? '' : v) + '"></div>' }
+  function sel(id, l, o, val) { return '<div><label>' + l + '</label><select id="' + id + '">' + o.map(function (x) { return '<option value="' + x[0] + '"' + (String(x[0]) === String(val) ? ' selected' : '') + '>' + x[1] + '</option>' }).join('') + '</select></div>' }
+  function fv(id) { var e = document.getElementById(id); return e ? e.value.trim() : '' }
+  function tabla(h, rows, ncol) {
+    if (!rows.length) return '<p class="fpfis-av">Sin datos en este periodo.</p>';
+    return '<table class="fpfis-t"><thead><tr>' + h.map(function (x, i) { return '<th' + (ncol && ncol.indexOf(i) >= 0 ? ' style="text-align:right"' : '') + '>' + x + '</th>' }).join('') + '</tr></thead><tbody>'
+      + rows.map(function (r) { return '<tr>' + r.map(function (c, j) { return '<td' + (ncol && ncol.indexOf(j) >= 0 ? ' class="n"' : '') + '>' + c + '</td>' }).join('') + '</tr>' }).join('') + '</tbody></table>';
+  }
+  function selPeriodo() {
+    var L = periodos(+(st.p.id.slice(0, 4)), g('cfg', {}).periodicidad === 'mensual');
+    return sel('pSel', 'Periodo', L.map(function (x) { return [x.id, x.label] }), st.p.id);
+  }
+
+  /* ---------- Compras ---------- */
+  function vCompras() {
+    var lista = g('compras', []).filter(function (c) { return enP(c, st.p) });
+    return '<h3>Facturas recibidas (compras y gastos)</h3><div class="fpfis-grid">' + selPeriodo()
+      + campo('c-fecha', 'Fecha', 'date', new Date().toISOString().slice(0, 10)) + campo('c-nif', 'NIF / CIF')
+      + campo('c-prov', 'Proveedor') + campo('c-num', 'Nº factura') + campo('c-base', 'Base imponible', 'number')
+      + sel('c-tipo', 'IVA', TIPOS.map(function (t) { return [t, t + ' %'] }), 21) + campo('c-afec', '% afectación', 'number', 100)
+      + campo('c-ret', 'Retención IRPF', 'number') + sel('c-bi', 'Bien de inversión', [['0', 'No'], ['1', 'Sí']])
+      + campo('c-con', 'Concepto') + '</div>'
+      + '<p style="margin-top:12px"><button class="fpfis-b" data-act="addCompra">Añadir factura</button> '
+      + '<label class="fpfis-b sec" style="display:inline-block">Importar CSV<input type="file" id="c-csv" accept=".csv,.txt" style="display:none"></label></p>'
+      + tabla(['Fecha', 'Proveedor', 'Nº', 'Base', 'IVA', 'Cuota', 'Afect.', 'Ret.', 'B.I.', ''],
+        lista.map(function (c) {
+          var t = num(c.tipo, 21);
+          return [fEs(c.fecha), (c.proveedor || '') + (c.nif ? ' <small>(' + c.nif + ')</small>' : ''), c.numero, eur(c.base), t + ' %',
+            eur(num(c.base) * t / 100), (c.afectacion == null ? 100 : num(c.afectacion, 100)) + ' %', eur(c.retencion),
+            c.bienInversion ? 'Sí' : '—', '<button class="fpfis-b sec mini" data-act="delCompra" data-id="' + c.id + '">✕</button>']
+        }), [3, 4, 5, 6, 7])
+      + '<p class="fpfis-av">Marca <b>Bien de inversión</b> en herramientas, maquinaria, furgoneta o equipos de más de 600 € sin IVA: van a las casillas 30 y 31 y se regularizan durante 4 años (5 si es inmueble). '
+      + 'Uso mixto: turismos 50 % presuncional, resto el % real.</p>';
+  }
+
+  /* ---------- Inmovilizado ---------- */
+  function vInmo() {
+    var l = g('inmo', []);
+    return '<h3>Bienes de inversión</h3><div class="fpfis-grid">' + campo('i-nom', 'Descripción')
+      + sel('i-tipo', 'Tipo', [['equipo', 'Equipo / vehículo'], ['inmueble', 'Inmueble']])
+      + campo('i-anio', 'Año adquisición', 'number', new Date().getFullYear()) + campo('i-base', 'Valor sin IVA', 'number')
+      + campo('i-iva', 'IVA soportado', 'number') + campo('i-ai', 'Afectación inicial %', 'number', 100)
+      + campo('i-aa', 'Afectación actual %', 'number', 100) + campo('i-pr', 'Prorrata al adquirir %', 'number', 100)
+      + '</div><p style="margin-top:12px"><button class="fpfis-b" data-act="addInmo">Añadir bien</button></p>'
+      + tabla(['Bien', 'Tipo', 'Año', 'Periodo', 'IVA s/oport.', 'Afect. ini → act', 'Prorrata', ''],
+        l.map(function (b) { return [b.nombre, b.tipo === 'inmueble' ? 'Inmueble' : 'Equipo', b.anio, (b.tipo === 'inmueble' ? 5 : 4) + ' años', eur(b.iva), num(b.afectIni, 100) + ' % → ' + num(b.afectAct, 100) + ' %', num(b.pror, 100) + ' %', '<button class="fpfis-b sec mini" data-act="delInmo" data-id="' + b.id + '">✕</button>'] }), [2, 3, 4, 5, 6])
+      + '<p class="fpfis-av">La regularización se activa al cambiar la afectación o si la prorrata varía más de 10 puntos. Verifica plazos contra el art. 102 LIVA vigente.</p>';
+  }
+
+  /* ---------- Liquidación 303 ---------- */
+  function vLiq() {
+    var d = liquidar(st.p), cfg = g('cfg', {}), aj = cfg.ajustes || {};
+    var filas = [];
+    TIPOS.slice().reverse().forEach(function (t) { if (d.T[t].base) filas.push(['Base y cuota ' + t + ' %', eur(d.T[t].base), eur(d.T[t].cuota)]) });
+    filas.push(['<b>Total cuotas repercutidas</b>', '', eur(d.dev)]);
+    filas.push(['Compras corrientes · base / deducible', eur(d.bCorr), eur(d.cCorr * d.P / 100)]);
+    filas.push(['Bienes de inversión · base / deducible', eur(d.bInv), eur(d.cInv * d.P / 100)]);
+    filas.push(['Prorrata aplicada' + (d.especial ? ' (especial)' : ''), '', d.P + ' %']);
+    filas.push(['Regularización de inversiones', '', eur(d.reg.ajuste)]);
+    filas.push(['Recargo de equivalencia', '', eur(d.recargo)]);
+    filas.push(['Retenciones soportadas (111/115)', '', eur(d.ret)]);
+    var hist = g('hist', []);
+    return '<h3>Liquidación modelo 303</h3><div class="fpfis-grid">' + selPeriodo()
+      + sel('per', 'Periodicidad', [['trimestral', 'Trimestral (4T)'], ['mensual', 'Mensual (3P)']], cfg.periodicidad || 'trimestral') + '</div>'
+      + '<div class="fpfis-kpi"><div><b>' + eur(Math.abs(d.res)) + '</b><span>' + d.tipo + ' · casilla 71</span></div>'
+      + '<div><b>' + eur(d.dev) + '</b><span>IVA repercutido</span></div><div><b>' + eur(d.ded) + '</b><span>IVA deducible</span></div>'
+      + '<div><b>' + d.nC + '</b><span>facturas recibidas</span></div></div>'
+      + tabla(['Concepto', 'Base', 'Cuota'], filas, [1, 2])
+      + '<h3 style="margin-top:18px">Ajustes del periodo</h3><div class="fpfis-grid">'
+      + campo('a-mod', 'Modif. bases (impagos)', 'number', aj.modificacionBases) + campo('a-isp', 'Cuota ISP a ingresar', 'number', aj.ispCuota)
+      + campo('a-intra', 'Adq. intracomunitarias', 'number', aj.intracomunitarias) + campo('a-imp', 'Importaciones', 'number', aj.importaciones)
+      + campo('a-bi', 'Adq. interiores / BI', 'number', aj.bi) + campo('a-rec', 'Recargo equivalencia', 'number', aj.recargoEquivalencia)
+      + campo('a-com', 'Cuotas a compensar previas', 'number', aj.compensarAnteriores) + campo('a-agr', 'Deducción agraria', 'number', aj.deduccionAgraria)
+      + campo('a-ex', 'Base exenta del periodo', 'number', cfg.exentas) + campo('a-pr', 'Prorrata manual %', 'number', cfg.prorrataManual)
+      + '<div><label>Prorrata especial</label><select id="a-pest"><option value="0"' + (!cfg.prorrataEspecial ? ' selected' : '') + '>No</option><option value="1"' + (cfg.prorrataEspecial ? ' selected' : '') + '>Sí</option></select></div>'
+      + '</div><h3 style="margin-top:14px">Otras casillas</h3><div class="fpfis-grid">'
+      + campo('a-ei', 'Entregas intracomunitarias (59)', 'number', aj.entregaIntra) + campo('a-as', 'Operaciones asimiladas (60)', 'number', aj.asimiladas)
+      + campo('a-ad', 'IVA aduana pend. ingreso (77)', 'number', aj.aduana) + campo('a-ns', 'No sujetas localización (120)', 'number', aj.noSujetas)
+      + campo('a-on', 'OSS no sujetas (123)', 'number', aj.ossNo) + campo('a-os', 'OSS sujetas (124)', 'number', aj.ossSi)
+      + '</div>'
+      + '<div style="margin:16px 0;padding:14px;border-radius:10px;background:' + (d.res > 0 ? '#fef2f2' : '#f0fdf4') + ';border:1px solid ' + (d.res > 0 ? '#fecaca' : '#bbf7d0') + '"><b>Casilla 71 — resultado de la liquidación:</b> '
+      + eur(Math.abs(d.res)) + ' <b>' + d.tipo + '</b></div>'
+      + '<p><button class="fpfis-b" data-act="guardarAdj">Guardar ajustes</button> <button class="fpfis-b" data-act="goCas">Ir a Casillas 303 →</button> '
+      + '<button class="fpfis-b sec" data-act="saveLiq">Archivar</button></p>'
+      + (d.reg.det.length ? tabla(['Bien regularizado', 'Periodo', 'Cuota anual', 'Ajuste'], d.reg.det.map(function (r) { return [r[0], r[1], eur(r[2]), eur(r[3])] }), [2, 3]) : '')
+      + '<h3 style="margin-top:18px">Historial</h3>' + tabla(['Periodo', 'Resultado', 'Fecha'], hist.map(function (h) { return [h.id, eur(Math.abs(h.res)) + ' ' + (h.res > 0 ? 'ingresar' : 'compensar'), fEs(h.creada), '<button class="fpfis-b sec mini" data-act="delHist" data-id="' + h.id + '">✕</button>'] }), [1]);
+  }
+
+  /* ---------- Casillas 303 (hoja de transcripción) ---------- */
+  function vCas() {
+    var L = casillas(st.p);
+    return '<h3>Hoja de casillas · modelo 303 ' + st.p.label + '</h3>'
+      + '<p class="fpfis-av" style="border:0;margin:0;padding:0">Teclea estos importes en el formulario de la AEAT. El campo «Casilla» es editable por si la Orden del ejercicio reordena el imparejamiento base/cuota por tipo de gravamen.</p>'
+      + '<p style="margin-top:10px"><button class="fpfis-b" data-act="printCas">Imprimir / PDF</button> '
+      + '<button class="fpfis-b sec" data-act="copyCas">Copiar cifras</button> '
+      + '<button class="fpfis-b sec" data-act="clearCas">Descartar correcciones</button></p>'
+      + tabla(['Casilla', 'Concepto', 'Importe'], L.map(function (x) {
+        return ['<input class="fpfis-chk" value="' + x.c + '" data-cas="' + x.c + '" data-act="editCas">', x.t,
+          '<input class="fpfis-cin" value="' + (x.v || 0).toFixed(2) + '" data-cas="' + x.c + '" data-act="editCas">']
+      }), [2])
+      + '<p class="fpfis-av">Casillas 1 y 2 (21 %), 4 y 5 (10 %), 7 y 8 (4 %), 150 y 151 (0 %): si en tu formulario el tipo reducido ocupa otro par, cambia solo el número. '
+      + 'La casilla 71 es el resultado: positivo a ingresar, negativo a compensar o a devolver. La devolución solo se admite en el último periodo del año (salvo REDEME).</p>';
+  }
+
+  /* ---------- Veri*factu ---------- */
+  function vVf() {
+    var r = g('vf', null), cfg = g('cfg', {});
+    var estado = !r ? '<p class="fpfis-av">Sin verificar todavía. Pulsa <b>Verificar cadena</b>.</p>' :
+      (r.mal.length || r.enlaces ? '<p class="fpfis-ko">⚠ ' + r.mal.length + ' huellas no coinciden y ' + r.enlaces + ' enlaces rotos.</p>' : '<p class="fpfis-ok">✔ Cadena íntegra: ' + r.ok + ' de ' + r.conHuella + ' huellas coinciden.</p>');
+    return '<h3>Veri*factu · integridad del registro de emitidas</h3>'
+      + '<div class="fpfis-grid">' + selPeriodo() + campo('v-tpl', 'Plantilla de huella (separada por |)', 'text', cfg.plantilla || 'nif|serie-numero|fecha|cuota|anterior') + '</div>'
+      + '<p style="margin-top:12px"><button class="fpfis-b" data-act="verif">Verificar cadena</button> '
+      + '<button class="fpfis-b warn" data-act="sellar">Volver a sellar (copia local)</button> '
+      + '<button class="fpfis-b sec" data-act="printVf">Imprimir certificado</button></p>'
+      + '<div class="fpfis-kpi"><div><b>' + (r ? r.total : '—') + '</b><span>facturas en el ámbito</span></div>'
+      + '<div><b>' + (r ? r.conHuella : '—') + '</b><span>con huella registrada</span></div>'
+      + '<div><b>' + (r ? r.ok : '—') + '</b><span>huellas que coinciden</span></div>'
+      + '<div><b>' + (r ? r.sinHuella : '—') + '</b><span>sin huella</span></div></div>' + estado
+      + (r && r.raiz ? '<h3>Raíz del encadenado</h3><div class="fpfis-mono">' + r.raiz + '</div>' : '')
+      + (r && r.mal.length ? tabla(['Factura', 'Huella guardada', 'Huella calculada'], r.mal, []) : '')
+      + '<p class="fpfis-av">FontaPro recalcula el SHA-256 de cada factura con su propia implementación (sin dependencias), por lo que funciona también abriendo la app con <code>file://</code>, donde el navegador no expone <code>crypto.subtle</code>. '
+      + 'La verificación es <b>de solo lectura</b>: nunca reescribe tus facturas. «Volver a sellar» guarda una copia del encadenado en <code>fpfis:sellos</code> para comparar en el futuro.</p>';
+  }
+
+  /* ---------- Libros ---------- */
+  function vLibros() {
+    var em = apuntesEmitidos().filter(function (a) { return enP(a, st.p) }), re = g('compras', []).filter(function (c) { return enP(c, st.p) });
+    var sel = g('sellos', {});
+    return '<h3>Libros registro (RD 1619/2012)</h3>'
+      + '<p class="fpfis-av" style="border:0;margin:0;padding:0">Emitidas: ' + em.length + ' apuntes · Recibidas: ' + re.length + ' · ' + st.p.label
+      + (sel.raiz ? ' · Sello del periodo: <code>' + sel.raiz.slice(0, 16) + '…</code>' : '') + '</p>'
+      + '<p style="margin-top:12px"><button class="fpfis-b" data-act="printLibros">Imprimir / PDF</button> <button class="fpfis-b sec" data-act="csvLibros">CSV</button> '
+      + '<button class="fpfis-b sec" data-act="xmlLibros">XML de traspaso</button></p>'
+      + tabla(['Fecha', 'Destinatario', 'Nº', 'Base', 'Cuota'], em.map(function (a) { return [fEs(a.fecha), (a.nombre || '') + ' <small>' + (a.nif || '') + '</small>', a.serie + '-' + a.numero, eur(a.base), eur(a.cuota)] }), [3, 4])
+      + tabla(['Fecha', 'Proveedor', 'Nº', 'Base', 'Cuota'], re.map(function (c) { var t = num(c.tipo, 21); return [fEs(c.fecha), (c.proveedor || '') + ' <small>' + (c.nif || '') + '</small>', c.numero, eur(c.base), eur(num(c.base) * t / 100)] }), [3, 4]);
+  }
+
+  /* ---------- Retenciones / resumen ---------- */
+  function vRet() {
+    var c = g('compras', []).filter(function (x) { return enP(x, st.p) && num(x.retencion) > 0 });
+    return '<h3>Retenciones · modelos 111 y 115</h3>'
+      + tabla(['Fecha', 'Proveedor', 'Nº', 'Base', 'Retención'], c.map(function (x) { return [fEs(x.fecha), x.proveedor + ' <small>' + (x.nif || '') + '</small>', x.numero, eur(x.base), eur(x.retencion)] }), [3, 4])
+      + '<div style="margin:14px 0;padding:12px;border-radius:10px;background:#f1f5f9"><b>Total a ingresar:</b> ' + eur(c.reduce(function (a, x) { return a + num(x.retencion) }, 0)) + '</div>'
+      + '<p><button class="fpfis-b" data-act="printRet">Imprimir / PDF</button></p>'
+      + '<p class="fpfis-av">Las retenciones no entran en el 303: se ingresan con el 111 (profesionales y trabajo) o el 115 (alquiler de local).</p>';
+  }
+  function resumenAnual(any) {
+    var L = periodos(any, false), map = {};
+    L.forEach(function (p, k) {
+      apuntesEmitidos().filter(function (a) { return enP(a, p) }).forEach(function (a) {
+        var id = (a.nif || 'SIN') + '|' + (a.nombre || ''); map[id] = map[id] || { nif: a.nif, nombre: a.nombre, e: 0, r: 0, q: [0, 0, 0, 0] };
+        map[id].e += a.base; map[id].q[k] += a.base;
+      });
+      g('compras', []).filter(function (c) { return enP(c, p) }).forEach(function (c) {
+        var id = (c.nif || 'SIN') + '|' + (c.proveedor || ''); map[id] = map[id] || { nif: c.nif, nombre: c.proveedor, e: 0, r: 0, q: [0, 0, 0, 0] };
+        map[id].r += num(c.base);
+      });
+    });
+    return Object.keys(map).map(function (k) { return map[k] });
+  }
+  function vRes() {
+    var any = num(g('cfg', {}).ejercicio) || new Date().getFullYear(), arr = resumenAnual(any);
+    var sup = arr.filter(function (x) { return x.e + x.r >= 3000 });
+    return '<h3>Resumen anual ' + any + ' · modelos 347 y 390</h3>'
+      + tabla(['NIF', 'Contraparte', 'Emitidas', 'Recibidas', 'T1', 'T2', 'T3', 'T4', '347'],
+        arr.map(function (x) { return [x.nif || '—', x.nombre || '—', eur(x.e), eur(x.r), eur(x.q[0]), eur(x.q[1]), eur(x.q[2]), eur(x.q[3]), (x.e + x.r >= 3000) ? '<span class="fpfis-ok">Sí</span>' : '—'] }), [2, 3, 4, 5, 6, 7])
+      + '<div style="margin:14px 0;padding:12px;border-radius:10px;background:#f1f5f9"><b>347:</b> ' + sup.length + ' contrapartes superan 3.000 € anuales · <b>390:</b> resumen anual de los cuatro 303, obligatorio para quien no está en SII (plazo 1-30 enero).</div>'
+      + '<p><button class="fpfis-b" data-act="printRes">Imprimir / PDF</button> <button class="fpfis-b sec" data-act="csvRes">CSV</button></p>';
+  }
+
+  /* ---------- Ajustes ---------- */
+  function vAjustes() {
+    var cfg = g('cfg', {}), n = brutas().length;
+    return '<h3>Ajustes del módulo fiscal</h3><div class="fpfis-grid">'
+      + campo('f-tit', 'Titular / razón social', 'text', cfg.titular) + campo('f-nif', 'NIF', 'text', cfg.nif)
+      + campo('f-any', 'Ejercicio', 'number', cfg.ejercicio || new Date().getFullYear())
+      + sel('f-per', 'Periodicidad', [['trimestral', 'Trimestral (4T)'], ['mensual', 'Mensual (3P)']], cfg.periodicidad || 'trimestral')
+      + campo('f-clave', 'Clave localStorage de tus facturas', 'text', cfg.claveFacturas || claveFacturas())
+      + campo('f-tpl', 'Plantilla huella Veri*factu', 'text', cfg.plantilla || 'nif|serie-numero|fecha|cuota|anterior')
+      + '</div><p style="margin-top:12px"><button class="fpfis-b" data-act="guardarCfg">Guardar ajustes</button></p>'
+      + '<h3 style="margin-top:18px">Diagnóstico</h3><table class="fpfis-t"><tbody>'
+      + '<tr><td>Facturas de la app encontradas</td><td class="n">' + n + '</td><td>' + (n ? '<span class="fpfis-ok">OK</span>' : '<span class="fpfis-ko">No detectadas: escribe arriba el nombre exacto de la clave</span>') + '</td></tr>'
+      + '<tr><td>Clave utilizada</td><td class="n">' + (claveFacturas() || '—') + '</td><td></td></tr>'
+      + '<tr><td>Facturas recibidas</td><td class="n">' + g('compras', []).length + '</td><td></td></tr>'
+      + '<tr><td>Bienes de inversión</td><td class="n">' + g('inmo', []).length + '</td><td></td></tr>'
+      + '<tr><td>Liquidaciones archivadas</td><td class="n">' + g('hist', []).length + '</td><td></td></tr>'
+      + '<tr><td>SHA-256 disponible</td><td class="n">nativo</td><td><span class="fpfis-ok">Implementación propia, funciona sin HTTPS</span></td></tr>'
+      + '</tbody></table>'
+      + '<h3 style="margin-top:18px">Copia de seguridad</h3>'
+      + '<p><button class="fpfis-b sec" data-act="expJson">Exportar JSON</button> <label class="fpfis-b sec" style="display:inline-block">Importar JSON<input type="file" id="f-json" accept=".json" style="display:none"></label></p>'
+      + '<p class="fpfis-av">Todo se guarda bajo el prefijo <code>fpfis:</code> del <code>localStorage</code>. No se modifica ninguna clave de FontaPro, no hay peticiones de red y no se envía nada a ningún servidor. '
+      + 'Para desinstalar, borra este bloque: tus datos fiscales quedan en el navegador hasta que los borres.</p>';
+  }
+
+  /* =========================== ACCIONES ============================ */
+  function csv(texto) {
+    var l = texto.replace(/\r/g, '').split('\n').filter(function (x) { return x.trim() }); if (!l.length) return [];
+    var d = (l[0].split(';').length > l[0].split(',').length) ? ';' : ',';
+    var cab = l[0].split(d).map(function (x) { return x.replace(/"/g, '').trim().toLowerCase() });
+    var ix = function () { for (var i = 0; i < arguments.length; i++) { var k = cab.indexOf(arguments[i]); if (k >= 0) return k } return -1 };
+    var F = { fecha: ix('fecha', 'fechafactura'), nif: ix('nif', 'cif'), prov: ix('proveedor', 'nombre'), num: ix('numero', 'num', 'nº'), base: ix('base', 'baseimponible'), tipo: ix('tipo', 'iva'), ret: ix('retencion', 'irpf') };
+    return l.slice(1).map(function (c) {
+      c = c.split(d); var v = function (k) { return F[k] >= 0 ? String(c[F[k]] || '').replace(/"/g, '').trim() : '' };
+      var t = num(v('tipo').replace('%', ''));
+      return { id: uid(), fecha: normFecha(v('fecha')), nif: v('nif'), proveedor: v('prov'), numero: v('num'), base: num(v('base')), tipo: TIPOS.indexOf(t) >= 0 ? t : 21, afectacion: 100, retencion: num(v('ret')), bienInversion: false, concepto: 'importado' };
+    }).filter(function (x) { return x.fecha || x.base });
+  }
+  function guardarCas() {
+    var all = g('cas', {}), o = {};
+    document.querySelectorAll('[data-cas]').forEach(function (el) { if (el.classList.contains('fpfis-cin')) o[el.value] = el.value });
+    document.querySelectorAll('input[data-cas]').forEach(function (el) { });
+    all[st.p.id] = o; s('cas', all); return o;
+  }
+  var ACC = {
+    addCompra: function () {
+      var l = g('compras', []), nif = fv('c-nif').toUpperCase(), numero = fv('c-num'), fecha = normFecha(fv('c-fecha'));
+      if (!fv('c-base') && !fv('c-prov')) return aviso('Rellena al menos proveedor y base');
+      if (l.some(function (c) { return (c.nif || '').toUpperCase() === nif && c.numero === numero && c.fecha === fecha }) && !confirm('Ya existe una factura con ese NIF, número y fecha.\n¿Registrarla igualmente?')) return;
+      l.push({ id: uid(), fecha: fecha, nif: nif, proveedor: fv('c-prov'), numero: numero, base: num(fv('c-base')), tipo: num(fv('c-tipo'), 21),
+        afectacion: num(fv('c-afec'), 100), retencion: num(fv('c-ret')), bienInversion: fv('c-bi') === '1', concepto: fv('c-con') });
+      s('compras', l); aviso('Añadida · cuota ' + eur(num(fv('c-base')) * num(fv('c-tipo'), 21) / 100)); render();
+    },
+    delCompra: function (b) { s('compras', g('compras', []).filter(function (c) { return c.id !== b.dataset.id })); render() },
+    addInmo: function () {
+      if (!fv('i-nom')) return aviso('Indica la descripción');
+      var l = g('inmo', []);
+      l.push({ id: uid(), nombre: fv('i-nom'), tipo: fv('i-tipo'), anio: num(fv('i-anio')), base: num(fv('i-base')),
+        iva: num(fv('i-iva')) || num(fv('i-base')) * 21 / 100, afectIni: num(fv('i-ai'), 100), afectAct: num(fv('i-aa'), 100), pror: num(fv('i-pr'), 100) });
+      s('inmo', l); aviso('Bien añadido'); render();
+    },
+    delInmo: function (b) { s('inmo', g('inmo', []).filter(function (x) { return x.id !== b.dataset.id })); render() },
+    guardarAdj: function () {
+      var cfg = g('cfg', {});
+      cfg.ajustes = { modificacionBases: num(fv('a-mod')), ispCuota: num(fv('a-isp')), intracomunitarias: num(fv('a-intra')), importaciones: num(fv('a-imp')),
+        bi: num(fv('a-bi')), recargoEquivalencia: num(fv('a-rec')), compensarAnteriores: num(fv('a-com')), deduccionAgraria: num(fv('a-agr')),
+        entregaIntra: num(fv('a-ei')), asimiladas: num(fv('a-as')), aduana: num(fv('a-ad')), noSujetas: num(fv('a-ns')), ossNo: num(fv('a-on')), ossSi: num(fv('a-os')) };
+      cfg.exentas = num(fv('a-ex')); cfg.prorrataManual = num(fv('a-pr'), 100); cfg.prorrataEspecial = fv('a-pest') === '1'; cfg.periodoSel = st.p.id;
+      s('cfg', cfg); aviso('Ajustes guardados'); render();
+    },
+    goCas: function () { ACC.guardarAdj(); st.tab = 'cas'; render() },
+    saveLiq: function () {
+      var d = liquidar(st.p), h = g('hist', []).filter(function (x) { return x.id !== st.p.id });
+      h.push({ id: st.p.id, res: +d.res.toFixed(2), dev: +d.dev.toFixed(2), ded: +d.ded.toFixed(2), P: d.P, creada: new Date().toISOString().slice(0, 10) });
+      s('hist', h); aviso('Archivada'); render();
+    },
+    delHist: function (b) { s('hist', g('hist', []).filter(function (x) { return x.id !== b.dataset.id })); render() },
+    guardarCfg: function () {
+      var cfg = g('cfg', {});
+      cfg.titular = fv('f-tit'); cfg.nif = fv('f-nif'); cfg.ejercicio = num(fv('f-any')) || new Date().getFullYear();
+      cfg.periodicidad = fv('f-per'); cfg.claveFacturas = fv('f-clave'); cfg.plantilla = fv('f-tpl');
+      s('cfg', cfg); st.p = periodoActual(); aviso('Guardado'); render();
+    },
+    editCas: function () {
+      var all = g('cas', {}), o = all[st.p.id] || {}, cin = document.querySelectorAll('.fpfis-cin'), chk = document.querySelectorAll('.fpfis-chk');
+      for (var i = 0; i < cin.length; i++) { var k = chk[i] ? chk[i].value : cin[i].dataset.cas; o[k] = num(cin[i].value) }
+      all[st.p.id] = o; s('cas', all); aviso('Correcciones guardadas');
+    },
+    clearCas: function () { var a = g('cas', {}); delete a[st.p.id]; s('cas', a); aviso('Vuelta al cálculo automático'); render() },
+    verif: function () {
+      var cfg = g('cfg', {}); cfg.plantilla = fv('v-tpl'); s('cfg', cfg);
+      var r = verificar(st.p); r.mal = r.mal; s('vf', r);
+      aviso(r.mal.length ? 'Incidencias detectadas' : 'Cadena verificada'); render();
+    },
+    sellar: function () { var r = verificar(st.p); s('vf', r); aviso('Encadenado recalculado · raíz ' + r.raiz.slice(0, 10) + '…'); render() },
+    printCas: function () {
+      ACC.editCas();
+      var L = casillas(st.p);
+      imprimir('Casillas 303 ' + st.p.id, cab('Modelo 303 · hoja de casillas', st.p.label)
+        + tabla(['Casilla', 'Concepto', 'Importe'], L.map(function (x) { return [x.c, x.t, (x.v || 0).toFixed(2).replace('.', ',')] }), [2])
+        + pie());
+    },
+    copyCas: function () {
+      var t = casillas(st.p).filter(function (x) { return x.v }).map(function (x) { return 'Casilla ' + x.c + ': ' + x.v.toFixed(2).replace('.', ',') }).join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { aviso('Casillas copiadas') }, function () { aviso('Usa el PDF: portapapeles bloqueado en file://') });
+      else aviso('Portapapeles no disponible: usa el PDF');
+    },
+    printVf: function () {
+      var r = g('vf', verificar(st.p)), sel = g('sellos', {});
+      imprimir('Verififactu ' + st.p.id, cab('Certificado de integridad del registro de emitidas', st.p.label)
+        + tabla(['Métrica', 'Valor'], [['Facturas del ámbito', r.total], ['Con huella registrada', r.conHuella], ['Huellas que coinciden', r.ok],
+          ['Huellas que no coinciden', r.mal.length], ['Enlaces rotos', r.enlaces], ['Sin huella', r.sinHuella]], [])
+        + '<h2>Raíz del encadenado (SHA-256)</h2><div class="sello">' + (r.raiz || '—') + '</div>'
+        + '<h2>Plantilla empleada</h2><div class="sello">' + (g('cfg', {}).plantilla || 'nif|serie-numero|fecha|cuota|anterior') + '</div>'
+        + (r.mal.length ? '<h2>Divergencias</h2>' + tabla(['Factura', 'Guardada', 'Calculada'], r.mal) : '')
+        + pie('Este documento acredita coherencia interna del registro local, no sustituye al envío del fichero de suministro a la AEAT cuando resulte obligatorio.'));
+    },
+    printLibros: function () {
+      var em = apuntesEmitidos().filter(function (a) { return enP(a, st.p) }), re = g('compras', []).filter(function (c) { return enP(c, st.p) }), sel = g('sellos', {});
+      imprimir('Libros ' + st.p.id, cab('Libros registro de IVA', st.p.label)
+        + (sel.raiz ? '<p class="meta">Sello de integridad (huella raíz): <code>' + sel.raiz + '</code></p>' : '')
+        + '<h2>Facturas emitidas</h2>' + tabla(['Fecha', 'Destinatario', 'NIF', 'Nº', 'Base', 'Cuota'], em.map(function (a) { return [fEs(a.fecha), a.nombre, a.nif, a.serie + '-' + a.numero, eur(a.base), eur(a.cuota)] }), [4, 5])
+        + '<h2>Facturas recibidas</h2>' + tabla(['Fecha', 'Proveedor', 'NIF', 'Nº', 'Base', 'Cuota'], re.map(function (c) { var t = num(c.tipo, 21); return [fEs(c.fecha), c.proveedor, c.nif, c.numero, eur(c.base), eur(num(c.base) * t / 100)] }), [4, 5]) + pie());
+    },
+    printRet: function () {
+      var c = g('compras', []).filter(function (x) { return enP(x, st.p) && num(x.retencion) > 0 });
+      imprimir('Retenciones ' + st.p.id, cab('Retenciones soportadas · 111 y 115', st.p.label)
+        + tabla(['Fecha', 'Proveedor', 'NIF', 'Nº', 'Base', 'Retención'], c.map(function (x) { return [fEs(x.fecha), x.proveedor, x.nif, x.numero, eur(x.base), eur(x.retencion)] }), [4, 5])
+        + '<h2>Total</h2><table><tbody><tr class="tot"><td>A ingresar</td><td class="n">' + eur(c.reduce(function (a, x) { return a + num(x.retencion) }, 0)) + '</td></tr></tbody></table>' + pie());
+    },
+    printRes: function () {
+      var any = num(g('cfg', {}).ejercicio) || new Date().getFullYear(), arr = resumenAnual(any);
+      imprimir('Resumen ' + any, cab('Resumen anual · 347 y 390', 'Ejercicio ' + any)
+        + tabla(['NIF', 'Contraparte', 'Emitidas', 'Recibidas', 'T1', 'T2', 'T3', 'T4'], arr.map(function (x) { return [x.nif || '—', x.nombre || '—', eur(x.e), eur(x.r), eur(x.q[0]), eur(x.q[1]), eur(x.q[2]), eur(x.q[3])] }), [2, 3, 4, 5, 6, 7]) + pie());
+    },
+    csvLibros: function () {
+      var f = function (a) { return a.map(function (x) { return '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"' }).join(';') };
+      var em = ['ClaveRegimen;TipoFactura;NIF;NombreRazon;FechaExpedicion;NumeroFactura;BaseImponible;CuotaRepercutida;RecargoEquivalencia']
+        .concat(apuntesEmitidos().filter(function (a) { return enP(a, st.p) }).map(function (a) { return f(['R', 'F', a.nif, a.nombre, a.fecha, a.serie + '-' + a.numero, a.base.toFixed(2), a.cuota.toFixed(2), (a.base * a.recargo / 100).toFixed(2)]) }));
+      var re = ['ClaveRegimen;TipoFactura;NIF;NombreRazon;FechaOperacion;NumeroFactura;BaseImponible;CuotaSoportada;PorcentajeDeducible']
+        .concat(g('compras', []).filter(function (c) { return enP(c, st.p) }).map(function (c) { var t = num(c.tipo, 21); return f(['G', 'F', c.nif, c.proveedor, c.fecha, c.numero, num(c.base).toFixed(2), (num(c.base) * t / 100).toFixed(2), c.afectacion == null ? 100 : c.afectacion]) }));
+      dl('fontapro-libros-' + st.p.id + '.csv', em.join('\r\n') + '\r\n\r\n' + re.join('\r\n')); aviso('CSV generado');
+    },
+    csvRes: function () {
+      var any = num(g('cfg', {}).ejercicio) || new Date().getFullYear(), f = function (a) { return a.map(function (x) { return '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"' }).join(';') };
+      var rows = ['NIF;Razon;Emitidas;Recibidas;T1;T2;T3;T4'].concat(resumenAnual(any).map(function (x) { return f([x.nif, x.nombre, x.e.toFixed(2), x.r.toFixed(2), x.q[0].toFixed(2), x.q[1].toFixed(2), x.q[2].toFixed(2), x.q[3].toFixed(2)]) }));
+      dl('fontapro-347-' + any + '.csv', rows.join('\r\n')); aviso('CSV generado');
+    },
+    xmlLibros: function () {
+      var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] }) };
+      var cfg = g('cfg', {}), sel = g('sellos', {});
+      var x = ['<?xml version="1.0" encoding="UTF-8"?>', '<LibrosIVA version="1.0" titular="' + esc(cfg.titular) + '" nif="' + esc(cfg.nif) + '" periodo="' + esc(st.p.id) + '" sello="' + esc(sel.raiz || '') + '">'];
+      x.push(' <Emitidas>');
+      apuntesEmitidos().filter(function (a) { return enP(a, st.p) }).forEach(function (a) { x.push('  <Factura fecha="' + esc(a.fecha) + '" nif="' + esc(a.nif) + '" razon="' + esc(a.nombre) + '" num="' + esc(a.serie + '-' + a.numero) + '" tipo="' + a.tipo + '" base="' + a.base.toFixed(2) + '" cuota="' + a.cuota.toFixed(2) + '"/>') });
+      x.push(' </Emitidas> <Recibidas>');
+      g('compras', []).filter(function (c) { return enP(c, st.p) }).forEach(function (c) { var t = num(c.tipo, 21); x.push('  <Factura fecha="' + esc(c.fecha) + '" nif="' + esc(c.nif) + '" razon="' + esc(c.proveedor) + '" num="' + esc(c.numero) + '" tipo="' + t + '" base="' + num(c.base).toFixed(2) + '" cuota="' + (num(c.base) * t / 100).toFixed(2) + '" deducible="' + (c.afectacion == null ? 100 : c.afectacion) + '" bienInversion="' + (!!c.bienInversion) + '"/>') });
+      x.push(' </Recibidas></LibrosIVA>');
+      dl('fontapro-libros-' + st.p.id + '.xml', x.join('\n'), 'application/xml'); aviso('XML generado (esquema propio de traspaso)');
+    },
+    expJson: function () { dl('fontapro-fiscal-backup.json', JSON.stringify({ _app: 'FontaPro Fiscal', _v: V, _fecha: new Date().toISOString(), cfg: g('cfg', {}), compras: g('compras', []), inmo: g('inmo', []), hist: g('hist', []), cas: g('cas', {}), sellos: g('sellos', {}) }, null, 2), 'application/json'); aviso('Copia exportada') },
+    printLiq: function () { ACC.goCas() }
+  };
+
+  /* ============================ MONTAJE ============================ */
+  var VISTAS = { liq: vLiq, cas: vCas, compras: vCompras, inmo: vInmo, vf: vVf, libros: vLibros, ret: vRet, res: vRes, cfg: vAjustes };
+  var TITULOS = { liq: 'IVA 303', cas: 'Casillas 303', compras: 'Compras', inmo: 'Inmovilizado', vf: 'Veri*factu', libros: 'Libros', ret: '111/115', res: '347/390', cfg: 'Ajustes' };
+  function render() {
+    if (!$bd) return;
+    $bd.innerHTML = '<div class="fpfis-tabs">' + Object.keys(TITULOS).map(function (k) { return '<button data-tab="' + k + '" class="' + (st.tab === k ? 'on' : '') + '">' + TITULOS[k] + '</button>' }).join('')
+      + '</div><div class="fpfis-bd">' + VISTAS[st.tab]() + '</div>';
+    var sp = document.getElementById('pSel');
+    if (sp) sp.onchange = function () { periodos(+(st.p.id.slice(0, 4)), g('cfg', {}).periodicidad === 'mensual').forEach(function (x) { if (x.id === sp.value) st.p = x }); var c = g('cfg', {}); c.periodoSel = st.p.id; s('cfg', c); render() };
+    var fc = document.getElementById('c-csv');
+    if (fc) fc.onchange = function (e) { var fr = new FileReader(); fr.onload = function () { var a = csv(fr.result); if (!a.length) return aviso('No se reconocen filas'); s('compras', g('compras', []).concat(a)); aviso(a.length + ' importadas'); render() }; fr.readAsText(e.target.files[0]) };
+    var fj = document.getElementById('f-json');
+    if (fj) fj.onchange = function (e) { var fr = new FileReader(); fr.onload = function () { try { var o = JSON.parse(fr.result); ['cfg', 'compras', 'inmo', 'hist', 'cas', 'sellos'].forEach(function (k) { if (o[k]) s(k, o[k]) }); aviso('Importado'); render() } catch (x) { aviso('JSON no válido') } }; fr.readAsText(e.target.files[0]) };
+  }
+  function abrir() { st.p = periodoActual(); render(); var o = document.getElementById('fpfis-ov'); if (o) o.style.display = 'flex' }
+  function cerrar() { var o = document.getElementById('fpfis-ov'); if (o) o.style.display = 'none' }
+
+  var ov = document.createElement('div');
+  ov.id = 'fpfis-ov'; ov.style.display = 'none';
+  ov.innerHTML = '<div class="fpfis-md"><div class="fpfis-hd"><b>💶 Fiscal · IVA v' + V + '</b><button id="fpfis-x">Cerrar ✕</button></div><div id="fpfis-bd"></div></div>';
+  document.body.appendChild(ov);
+  $bd = document.getElementById('fpfis-bd');
+  document.getElementById('fpfis-x').onclick = cerrar;
+  ov.addEventListener('click', function (e) { if (e.target === ov) cerrar() });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') cerrar() });
+  $bd.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-tab]'); if (t) { if (st.tab === 'cas') ACC.editCas(); st.tab = t.dataset.tab; render(); return }
+    var b = e.target.closest('[data-act]');
+    if (b && b.tagName === 'INPUT') { if (b.dataset.act === 'editCas') { clearTimeout(window.__casT); window.__casT = setTimeout(ACC.editCas, 600) } return }
+    if (b && ACC[b.dataset.act]) ACC[b.dataset.act](b);
+  });
+  $bd.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.act === 'editCas') ACC.editCas() });
+
+  var fab = document.createElement('button'); fab.className = 'fpfis-fab'; fab.textContent = 'Fiscal'; fab.title = 'Módulo Fiscal · IVA'; fab.onclick = abrir; document.body.appendChild(fab);
+  var nav = document.querySelector('nav, .nav, .tabs, #nav, .menu, .bottom-nav');
+  if (nav) { var nb = document.createElement('button'); nb.textContent = 'Fiscal'; nb.style.cursor = 'pointer'; nb.onclick = function (e) { e.preventDefault(); abrir() }; nav.appendChild(nb) }
+  window.addEventListener('hashchange', function () { if (location.hash === '#fiscal') abrir() });
+  window.FontaProFiscal = { abrir: abrir, cerrar: cerrar, liquidar: liquidar, casillas: casillas, verificar: verificar, sha256: sha256, version: V };
+  if (location.hash === '#fiscal') abrir();
+})();
+</script>
 </body>
 </html>
