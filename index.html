@@ -516,8 +516,10 @@ document.addEventListener('click',e=>{
   const x=e.target.closest('[data-act="close"]'); if(x) closeModal();
 });
 function imprimir(h){ $('#printRoot').innerHTML=h; window.print(); }
-const NAV=[{v:'inicio',t:'Inicio',i:'🏠'},{v:'normativa',t:'Normativa',i:'📐'},{v:'avisos',t:'Avisos',i:'🧰'},{v:'almacen',t:'Almacén',i:'🚚'},{v:'solar',t:'Solar',i:'☀️'},{v:'facturas',t:'Facturas',i:'🧾'},{v:'ajustes',t:'Ajustes',i:'⚙️'}];
-const TITULOS={inicio:['Inicio','Resumen de actividad y prioridades'],normativa:['Normativa y boletines','CTE · RITE · Legionela · Calefacción · Memorias'],avisos:['Avisos y partes','Siniestros, comunidades y urgencias'],almacen:['Almacén móvil','Fontanería · Calefacción · Solar térmica'],solar:['Energía solar térmica','CTE DB-HE4 · Dimensionado · Variantes · Mantenimiento'],facturas:['Facturación','Veri*factu · IVA · cobro inmediato'],ajustes:['Ajustes','Empresa, datos y copias']};
+const NAV=[{v:'inicio',t:'Inicio',i:'🏠'},{v:'normativa',t:'Normativa',i:'📐'},{v:'avisos',t:'Avisos',i:'🧰'},{v:'almacen',t:'Almacén',i:'🚚'},{v:'solar',t:'Solar',i:'☀️'},{v:'facturas',t:'Facturas',i:'🧾'},{v:'fiscal',t:'Fiscal',i:'💶'},{v:'ajustes',t:'Ajustes',i:'⚙️'}];
+
+const TITULOS={inicio:['Inicio','Resumen de actividad y prioridades'],normativa:['Normativa y boletines','CTE · RITE · Legionela · Calefacción · Memorias'],avisos:['Avisos y partes','Siniestros, comunidades y urgencias'],almacen:['Almacén móvil','Fontanería · Calefacción · Solar térmica'],solar:['Energía solar térmica','CTE DB-HE4 · Dimensionado · Variantes · Mantenimiento'],facturas:['Facturación','Veri*factu · IVA · cobro inmediato'],fiscal:['Fiscal · IVA','Modelo 303 · compras · libros · 111/115 · 347/390 · Veri*factu'],ajustes:['Ajustes','Empresa, datos y copias']};
+
 let V={view:'inicio',tab:null,id:null,cat:null};
 function go(view,opt={}){ V={view,tab:opt.tab??null,id:opt.id??null,cat:opt.cat??V.cat}; render(); window.scrollTo({top:0,behavior:'smooth'});
   if(view==='fiscal'&&window.FontaProFiscal) setTimeout(()=>FontaProFiscal.abrir(),60); }
